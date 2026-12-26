@@ -1,7 +1,14 @@
 // Test endpoint AKSPEN API Panel: node test.mjs
 // Menyalakan server di port acak, tanpa network luar.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createRequire } from 'node:module';
+
+// Isolasi dari data-store lokal: test hanya seed + fixture.
+process.env.DATA_STORE_DIR =
+  fs.mkdtempSync(path.join(os.tmpdir(), 'akspen-panel-test-'));
 
 const require = createRequire(import.meta.url);
 const { createServer } = require('./index.js');
@@ -188,8 +195,8 @@ await check('dataset bahasa-daerah/aksara + registry sumber', async () => {
     const health = await (await fetch(`${base}/health`)).json();
     // Type seed wajib ada; type hasil ingest besar boleh nambah.
     for (const t of ['aksara', 'bahasa-daerah', 'contoh', 'etimologi',
-      'idiom', 'ipa', 'klasik', 'kolokasi', 'konjugasi', 'konkordansi',
-      'kosakata', 'kutipan']) {
+      'idiom', 'ipa', 'istilah', 'klasik', 'kolokasi', 'konjugasi',
+      'konkordansi', 'kosakata', 'kutipan']) {
       assert.ok(t in health.datasets, `type seed ${t} hilang`);
     }
     assert.ok(health.total_entries >= 200);
@@ -280,7 +287,7 @@ await check('dataset bahasa-daerah/aksara + registry sumber', async () => {
 await check('dataset Area G etimologi/contoh/kolokasi/konkordansi/klasik/kutipan', async () => {
   await withServer({ token: '' }, async (base) => {
     const health = await (await fetch(`${base}/health`)).json();
-    assert.equal(health.version, '2.0.0');
+    assert.equal(health.version, '2.1.0');
     assert.ok(health.datasets.etimologi >= 10);
     assert.ok(health.datasets.contoh >= 10);
     assert.ok(health.datasets.kolokasi >= 10);
@@ -428,6 +435,115 @@ await check('ingest-jobs status + scope', async () => {
     const status = await (await fetch(`${base}/v1/ingest-jobs`)).json();
     assert.equal(status.ok, true);
     assert.equal(typeof status.running, 'boolean');
+  });
+});
+
+await check('adapter v2.1 fixture + registry/kill switch sumber baru', async () => {
+  const ingest = await import('./ingest.mjs');
+  // Registry adapter baru terdaftar buat auto-ingest.
+  for (const id of ['kaikki-sastra', 'wikipedia-id-ungkapan',
+    'kaikki-bahasa-daerah', 'unicode-aksara', 'korpus-kolokasi',
+    'wikisumber-kosakata-klasik']) {
+    assert.equal(typeof ingest.ADAPTERS[id], 'function', id);
+  }
+  const meta = {
+    bahasa: 'Indonesia', glossBahasa: 'Indonesia',
+    source_id: 'kaikki-sastra', source: 'Fixture, CC BY-SA 4.0.',
+    license: 'CC BY-SA 4.0',
+  };
+  const proverb = ingest.classifyKaikkiSastra({
+    word: 'nasi sudah menjadi bubur', pos: 'proverb',
+    senses: [{ glosses: ['sesuatu yang sudah terlanjur tidak bisa diubah'] }],
+  }, meta);
+  assert.equal(proverb[0].type, 'idiom');
+  assert.match(proverb[0].detail, /kategori: Peribahasa/);
+  const literary = ingest.classifyKaikkiSastra({
+    word: 'rembulan', pos: 'noun',
+    senses: [{ glosses: ['bulan'], tags: ['literary'] }],
+  }, meta);
+  assert.ok(literary.some((x) => x.type === 'kosakata'));
+  const istilah = ingest.classifyKaikkiSastra({
+    word: 'fonem', pos: 'noun',
+    senses: [{ glosses: ['satuan bunyi terkecil'], topics: ['linguistics'] }],
+  }, meta);
+  assert.ok(istilah.some((x) => x.type === 'istilah' &&
+    /kategori: Linguistik/.test(x.detail)));
+  // Bentuk turunan (form-of) tidak jadi entri.
+  assert.equal(ingest.classifyKaikkiSastra({
+    word: 'bukunya', pos: 'noun',
+    senses: [{ glosses: ['form of buku'], tags: ['form-of', 'literary'] }],
+  }, meta).length, 0);
+
+  const latin = ingest.parseLatinList(
+    ';[[Ab initio]]\n:\'\'Sejak semula\'\'.\n;[[Ad hoc]]\n:Untuk tujuan khusus.');
+  assert.deepEqual(latin.map((x) => x.term), ['Ab initio', 'Ad hoc']);
+  assert.match(latin[0].meaning, /Sejak semula/);
+  const belanda = ingest.parseDutchList(
+    '* "[[Als de kat van huis is, dansen de muizen op tafel]]."');
+  assert.equal(belanda.length, 1);
+  const majas = ingest.parseMajasList(
+    '* [[Metafora]]: Perbandingan langsung tanpa kata pembanding.');
+  assert.equal(majas[0].term, 'Metafora');
+
+  const aksara = ingest.unicodeAksaraEntries([
+    'A98F;JAVANESE LETTER KA;Lo;0;L;;;;;N;;;;;',
+    '0041;LATIN CAPITAL LETTER A;Lu;0;L;;;;;N;;;;;',
+  ]);
+  assert.equal(aksara.length, 1);
+  assert.equal(aksara[0].type, 'aksara');
+  assert.match(aksara[0].detail, /aksara: Jawa/);
+  assert.equal(aksara[0].license, 'Unicode License v3');
+
+  const kolokasi = ingest.computeCollocations([{
+    sentences: [
+      'Ia mengambil keputusan besar hari ini.',
+      'Kami mengambil keputusan bersama kemarin.',
+      'Dia mengambil keputusan penting itu.',
+      'Kucing tidur di dapur.',
+      ...Array.from({ length: 30 }, (_, i) =>
+        `Burung terbang melintasi sawah hijau nomor ${i} pagi ini.`),
+    ],
+    korpus: 'Fixture', source: 'Fixture, CC BY 2.0 FR.',
+    license: 'CC BY 2.0 FR',
+  }], new Set(['mengambil', 'keputusan', 'besar', 'bersama', 'penting']));
+  assert.ok(kolokasi.some((x) => x.term === 'mengambil keputusan' &&
+    x.type === 'kolokasi' && x.example.includes('mengambil keputusan')));
+
+  const daerah = ingest.regionalEntry({
+    word: 'sugeng', pos: 'adj', senses: [{ glosses: ['selamat'] }],
+  }, 'Jawa', 'Indonesia');
+  assert.equal(daerah.type, 'bahasa-daerah');
+  assert.match(daerah.detail, /bahasa: Jawa/);
+
+  await withServer({ token: '' }, async (base) => {
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.ok(health.datasets.istilah >= 10);
+    assert.ok(health.sources >= 38);
+    for (const id of ['kaikki-sastra', 'wikipedia-id-ungkapan',
+      'kaikki-bahasa-daerah', 'unicode-aksara', 'korpus-kolokasi',
+      'wikisumber-kosakata-klasik']) {
+      const src = await (await fetch(`${base}/v1/sources/${id}`)).json();
+      assert.equal(src.found, true, id);
+      assert.ok(src.source.license, id);
+      assert.equal(src.source.status, 'ter-ingest', id);
+    }
+    const istilahSeed = await (await fetch(
+      `${base}/v1/entries/istilah/metafora`)).json();
+    assert.equal(istilahSeed.found, true);
+    // Cache namespace istilah boleh.
+    const put = await fetch(
+      `${base}/v1/cache-entries/${encodeURIComponent('istilah:metafora')}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ value: { ok: 1 }, ttl_seconds: 60 }),
+      });
+    assert.equal(put.status, 200);
+    // Kill switch source_id baru diterima endpoint.
+    const kill = await fetch(
+      `${base}/v1/killed-sources/kaikki-sastra`, { method: 'PUT' });
+    assert.equal(kill.status, 200);
+    const list = await (await fetch(`${base}/v1/killed-sources`)).json();
+    assert.deepEqual(list.killed, ['kaikki-sastra']);
   });
 });
 

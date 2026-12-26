@@ -178,6 +178,20 @@ const RAW = {
     ["seolah-olah", "seakan-akan; perbandingan yang tidak nyata", "Ia tersenyum seolah-olah tidak terjadi apa-apa.", "kategori: Kata", "Dataset subset AKSPEN RUSA (Area G)."],
     ["hendaknya", "sebaiknya; anjuran ragam baku", "Hendaknya penulis membaca ulang naskahnya sebelum diterbitkan.", "kategori: Kata", "Dataset subset AKSPEN RUSA (Area G)."],
   ],
+  istilah: [
+    ['metafora', 'majas perbandingan langsung tanpa kata pembanding', 'Wajahnya adalah rembulan di malam gelap.', 'kategori: Majas'],
+    ['simile', 'majas perbandingan eksplisit dengan kata seperti, bagaikan, umpama', 'Semangatnya membara seperti api.', 'kategori: Majas'],
+    ['personifikasi', 'majas yang memberi sifat manusia pada benda mati', 'Angin berbisik di telingaku.', 'kategori: Majas'],
+    ['hiperbola', 'majas yang melebih-lebihkan kenyataan', 'Suaranya menggelegar membelah langit.', 'kategori: Majas'],
+    ['alur', 'rangkaian peristiwa dalam cerita', 'Alur novel itu bergerak mundur ke masa kecil tokoh.', 'kategori: Sastra/Kepenulisan'],
+    ['penokohan', 'cara pengarang menggambarkan watak tokoh', 'Penokohannya kuat lewat dialog yang hemat.', 'kategori: Sastra/Kepenulisan'],
+    ['latar', 'tempat, waktu, dan suasana terjadinya peristiwa cerita', 'Latar desa pesisir menghidupkan bab pembuka.', 'kategori: Sastra/Kepenulisan'],
+    ['sudut pandang', 'posisi pencerita dalam menyampaikan kisah', 'Sudut pandang orang pertama membuat kisah terasa dekat.', 'kategori: Sastra/Kepenulisan'],
+    ['diksi', 'pilihan kata yang tepat dan selaras', 'Diksi puitisnya tidak berlebihan.', 'kategori: Sastra/Kepenulisan'],
+    ['rima', 'persamaan bunyi pada akhir larik puisi', 'Rima akhir bait itu berpola a-b-a-b.', 'kategori: Sastra/Kepenulisan'],
+    ['fonem', 'satuan bunyi terkecil yang membedakan makna', 'Fonem /p/ dan /b/ membedakan kata pagi dan bagi.', 'kategori: Linguistik'],
+    ['morfem', 'satuan bahasa terkecil yang bermakna', 'Kata penulis terdiri atas morfem pe- dan tulis.', 'kategori: Linguistik'],
+  ],
   kolokasi: [
     ["mengambil keputusan", "menetapkan pilihan setelah mempertimbangkan", "Ia mengambil keputusan untuk pulang ke kampung halaman.", "jenis: Kata Kerja + Objek · hindari: membuat keputusan", "Dataset subset AKSPEN RUSA (Area G)."],
     ["menepati janji", "memenuhi janji yang dibuat", "Ia selalu menepati janji, sekecil apa pun itu.", "jenis: Kata Kerja + Objek · hindari: menjalankan janji", "Dataset subset AKSPEN RUSA (Area G)."],
@@ -619,6 +633,72 @@ const SOURCES = [
     "access": "dataset",
     "status": "ter-ingest",
     "verified_at": "2026-12-27"
+  },
+  {
+      "id": "kaikki-sastra",
+      "name": "Kaikki/Wiktextract ungkapan, kosakata sastra & istilah (id/ms)",
+      "category": "Kamus & Leksikon",
+      "url": "https://kaikki.org/dictionary/",
+      "license": "CC BY-SA 4.0 (teks Wiktionary, dual GFDL)",
+      "attribution": "Data ungkapan/kosakata/istilah: Wiktionary via Kaikki/Wiktextract, CC BY-SA 4.0.",
+      "access": "dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
+  },
+  {
+      "id": "wikipedia-id-ungkapan",
+      "name": "Wikipedia bahasa Indonesia: frasa Latin, peribahasa Belanda, majas & kategori ungkapan",
+      "category": "Kamus & Leksikon",
+      "url": "https://id.wikipedia.org/",
+      "license": "CC BY-SA 4.0 (teks Wikipedia bahasa Indonesia)",
+      "attribution": "Data ungkapan/istilah: Wikipedia bahasa Indonesia, CC BY-SA 4.0.",
+      "access": "api+dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
+  },
+  {
+      "id": "kaikki-bahasa-daerah",
+      "name": "Kaikki/Wiktextract bahasa daerah Nusantara (Jawa, Sunda, Bali, Aceh, Betawi, Iban, Minangkabau, Banjar, Bugis, Batak, Kadazandusun, dll.)",
+      "category": "Bahasa Daerah & Aksara",
+      "url": "https://kaikki.org/dictionary/",
+      "license": "CC BY-SA 4.0 (teks Wiktionary, dual GFDL)",
+      "attribution": "Data bahasa daerah/aksara: Wiktionary via Kaikki/Wiktextract, CC BY-SA 4.0.",
+      "access": "dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
+  },
+  {
+      "id": "unicode-aksara",
+      "name": "Unicode Character Database: aksara Nusantara (Jawa, Sunda, Bali, Bugis/Lontara, Batak, Rejang, Kawi, Makassar, dll.)",
+      "category": "Bahasa Daerah & Aksara",
+      "url": "https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt",
+      "license": "Unicode License v3 (permisif, sertakan notice)",
+      "attribution": "Data aksara: Unicode Character Database, Unicode License v3.",
+      "access": "dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
+  },
+  {
+      "id": "korpus-kolokasi",
+      "name": "Kolokasi bigram+PMI dari Tatoeba Indonesia & UD Indonesian GSD",
+      "category": "Korpus & Contoh Kalimat",
+      "url": "https://tatoeba.org/en/downloads",
+      "license": "Tatoeba CC BY 2.0 FR; UD Indonesian GSD CC BY-SA 4.0 (lisensi per record mengikuti korpus contoh)",
+      "attribution": "Kolokasi dihitung dari korpus Tatoeba (CC BY 2.0 FR) dan Universal Dependencies Indonesian GSD (CC BY-SA 4.0).",
+      "access": "dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
+  },
+  {
+      "id": "wikisumber-kosakata-klasik",
+      "name": "Kosakata sastra klasik: frekuensi karya domain publik Wikisumber + gloss Wiktionary",
+      "category": "Sastra Domain Publik",
+      "url": "https://id.wikisource.org/",
+      "license": "Karya domain publik (penulis wafat <=1955); gloss/suntingan CC BY-SA 4.0",
+      "attribution": "Kosakata dari karya domain publik via Wikisumber; gloss Wiktionary via Kaikki/Wiktextract, CC BY-SA 4.0.",
+      "access": "dataset",
+      "status": "ter-ingest",
+      "verified_at": "2026-12-27"
   }
 ];
 

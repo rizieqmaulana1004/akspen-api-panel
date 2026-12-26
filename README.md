@@ -3,7 +3,7 @@
 Server Node ringan **tanpa dependency** (tidak perlu `npm install`)
 untuk dataset tools AKSPEN: idiom, kosakata sastra, transkripsi IPA,
 konjugasi, bahasa daerah, aksara, etimologi, contoh kalimat,
-kolokasi, konkordansi, sastra klasik, kutipan, plus registry sumber data
+istilah kepenulisan/sastra/linguistik, kolokasi, konkordansi, sastra klasik, kutipan, plus registry sumber data
 terbuka bahasa + kepenulisan/sastra. Web utama tetap jalan bila panel ini mati — backend
 utama jatuh ke dataset lokal/API lama.
 
@@ -108,7 +108,7 @@ lagi (404) — pakai route `/v1/...` di atas.
 
 Entri dataset berbentuk `{type, term, meaning, example, detail, source}`
 dengan `type` = `idiom` | `kosakata` | `ipa` | `konjugasi` |
-`bahasa-daerah` | `aksara` | `etimologi` | `contoh` |
+`bahasa-daerah` | `aksara` | `etimologi` | `contoh` | `istilah` |
 `kolokasi` | `konkordansi` | `klasik` | `kutipan` (Area G:
 subset bahasa + sastra klasik domain publik life+70).
 `detail` per jenis: arti harfiah (idiom), sinonim/antonim
@@ -166,7 +166,7 @@ DELETE /v1/cache-entries/tools%3Arindu
 
 Batas: key wajib namespace dataset publik —
 `idiom:` / `kosakata:` / `ipa:` / `konjugasi:` /
-`bahasa-daerah:` / `aksara:` / `etimologi:` / `contoh:` /
+`bahasa-daerah:` / `aksara:` / `etimologi:` / `contoh:` / `istilah:` /
 `kolokasi:` / `konkordansi:` / `klasik:` / `kutipan:` /
 `sumber:` / `kamus:` /
 `search:` / `tools:` diikuti `[A-Za-z0-9:_-]{1,100}`; key di luar
@@ -207,3 +207,28 @@ wafat <=1955 (klasik/konkordansi/kutipan), Standard Ebooks kurasi
   (`KILLED_SOURCES` / `/v1/killed-sources/{id}`).
 - Dependency tunggal `unbzip2-stream` buat dump .bz2 Tatoeba/
   Wikimedia; startup panel menjalankan `npm install` otomatis.
+
+## Expand dataset v2.1.0
+
+Adapter ingest baru (source_id baru = kill switch per dataset,
+provenance/license per record, atribusi teks tanpa URL):
+
+| source_id | type | isi |
+| --- | --- | --- |
+| `kaikki-sastra` | `idiom`, `kosakata`, `istilah` | Kaikki id/ms (en.wiktionary) + raw extract id/ms.wiktionary: frasa/peribahasa/idiomatik/kiasan, register sastra/puitis/arkais/klasik, topik linguistik/penerbitan/sastra (CC BY-SA 4.0) |
+| `wikipedia-id-ungkapan` | `idiom`, `istilah` | Wikipedia bahasa Indonesia: Daftar frasa Latin (gloss Indonesia), Peribahasa Belanda, daftar Majas, halaman kategori Peribahasa/Idiom/Kiasan/Majas/Istilah linguistik/Naratologi (CC BY-SA 4.0) |
+| `kaikki-bahasa-daerah` | `bahasa-daerah`, `aksara` | Kaikki Jawa/Sunda/Bali/Aceh/Betawi/Iban + raw extract bahasa daerah Nusantara (Minangkabau, Banjar, Bugis, Batak, Kadazandusun, Bajau, Semai, dll., cap 2.500/bahasa raw) (CC BY-SA 4.0) |
+| `unicode-aksara` | `aksara` | Unicode Character Database: karakter aksara Jawa, Sunda, Bali, Bugis/Lontara, Batak, Rejang, Kawi, Makassar, Tagalog, Hanunoo, Buhid, Tagbanwa, Cham (Unicode License v3) |
+| `korpus-kolokasi` | `kolokasi` | Bigram + PMI (frekuensi >= 2, PMI >= 3, saring stopword + kosakata Indonesia) dari Tatoeba Indonesia (CC BY 2.0 FR) dan UD Indonesian GSD (CC BY-SA 4.0), contoh kalimat asli korpus |
+| `wikisumber-kosakata-klasik` | `kosakata` | Frekuensi kata karya domain publik Wikisumber (penulis wafat <=1955) + gloss Wiktionary Indonesia/Inggris |
+
+Hasil ingest lokal teruji v2.1.0 (di luar seed): idiom 4.174,
+kosakata 3.964, istilah 1.165, bahasa-daerah 33.528, aksara 782,
+kolokasi 5.244 — total tambahan 48.857 entri.
+
+Update panel: restart saja (Auto Update menarik commit baru);
+manifest versi lama terdeteksi beda dari versi panel sehingga
+ingest otomatis jalan di latar dan indeks di-reload sesudah
+selesai. Cadangan manual: upload zip root, extract menimpa,
+Restart. Selama ingest jalan server tetap melayani dataset lama
++ seed (termasuk seed `istilah`).

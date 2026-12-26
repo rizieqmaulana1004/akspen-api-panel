@@ -66,7 +66,7 @@ const crypto = require('node:crypto');
 const { ENTRIES: SEED_ENTRIES, TYPES: SEED_TYPES, SOURCES } = require('./data');
 const { loadStore } = require('./store');
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const startedAt = new Date().toISOString();
 
 function clampInt(raw, fallback, min, max) {
@@ -665,7 +665,7 @@ function createServer(options = {}) {
       if (segments.length === 3 && segments[1] === 'cache-entries') {
         const key = segments[2];
         const keyPattern =
-          /^(idiom|kosakata|ipa|konjugasi|bahasa-daerah|aksara|etimologi|contoh|kolokasi|konkordansi|klasik|kutipan|sumber|kamus|search|tools):[A-Za-z0-9:_-]{1,100}$/;
+          /^(idiom|kosakata|istilah|ipa|konjugasi|bahasa-daerah|aksara|etimologi|contoh|kolokasi|konkordansi|klasik|kutipan|sumber|kamus|search|tools):[A-Za-z0-9:_-]{1,100}$/;
         if (!keyPattern.test(key)) {
           return sendError(res, 400, 'invalid_key',
             'Key cache harus namespace dataset publik.', extra);
@@ -762,6 +762,7 @@ if (require.main === module) {
     // Dataset besar belum ada / basi >30 hari: ingest otomatis
     // di latar, server tetap melayani seed selama proses jalan.
     const stale = !MANIFEST || !MANIFEST.finished_at ||
+      MANIFEST.version !== VERSION ||
       Date.now() - Date.parse(MANIFEST.finished_at) > 30 * 86400e3;
     if (stale && process.env.INGEST_ON_START !== '0') {
       console.log('Dataset besar belum ada/basi, mulai ingest...');
