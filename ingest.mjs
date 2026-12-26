@@ -221,6 +221,7 @@ async function ingestKaikkiId(sink) {
   }
 }
 
+// (ingestKaikkiIdRaw dipanggil dari adapter wiktionary-kaikki di bawah)
 async function ingestTatoeba(sink) {
   // Tatoeba pasangan Indonesia-Inggris, CC BY 2.0 FR.
   const base = 'https://downloads.tatoeba.org/exports/per_language';
@@ -312,9 +313,9 @@ async function fetchZipEntries(url) {
 }
 
 async function ingestWordNet(sink) {
-  // Open English WordNet 2025 JSON, CC BY 4.0.
+  // Open English WordNet 2026 JSON, CC BY 4.0.
   const files = await fetchZipEntries(
-    'https://en-word.net/downloads/english-wordnet-2025-json.zip');
+    'https://en-word.net/downloads/english-wordnet-2026-json.zip');
   const synsets = new Map();
   for (const [name, text] of files) {
     if (/entries-/.test(name)) continue;
@@ -558,6 +559,30 @@ async function ingestStandardEbooks(sink) {
   }
 }
 
+async function ingestKaikkiIdRaw(sink) {
+  // Raw extract id.wiktionary: gloss Bahasa Indonesia, CC BY-SA 4.0.
+  const url = 'https://kaikki.org/dictionary/downloads/id/id-extract.jsonl.gz';
+  for await (const line of linesFrom(url, 'gz')) {
+    if (!line.trim()) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e.lang_code !== 'id' || !e.word) continue;
+    const senses = (e.senses || []).slice(0, 4);
+    const glosses = senses.flatMap((x) => x.glosses || []).slice(0, 4);
+    if (!glosses.length) continue;
+    const examples = senses.flatMap((x) => (x.examples || []).map((y) => y.text)).filter(Boolean);
+    sink.add({
+      type: 'kamus-id', term: clean(e.word, 100),
+      meaning: clean(glosses.join('; '), 700),
+      example: clean(examples[0] || '', 300),
+      detail: clean(`kelas kata: ${e.pos_title || e.pos || ''}; gloss Indonesia`, 200),
+      source_id: 'wiktionary-kaikki',
+      source: 'Data kamus: Wikikamus via Kaikki/Wiktextract, CC BY-SA 4.0.',
+      license: 'CC BY-SA 4.0',
+    });
+  }
+}
+
 const ADAPTERS = {
   wikisource: ingestWikisource,
   wikiquote: ingestWikiquote,
@@ -569,7 +594,7 @@ const ADAPTERS = {
   frequencywords: ingestFrequency,
   unimorph: ingestUnimorph,
   'universal-dependencies': ingestUD,
-  'wiktionary-kaikki': ingestKaikkiId,
+  'wiktionary-kaikki': async (sink) => { await ingestKaikkiId(sink); await ingestKaikkiIdRaw(sink); },
 };
 
 // ---------- Runner ----------
