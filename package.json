@@ -1,0 +1,15 @@
+{
+  "name": "akspen-api",
+  "version": "1.6.0",
+  "private": true,
+  "description": "AKSPEN API Panel: tools dataset ringan tanpa dependency",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test.mjs"
+  }
+}
