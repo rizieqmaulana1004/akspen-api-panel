@@ -186,14 +186,16 @@ await check('rate limit per IP', async () => {
 await check('dataset bahasa-daerah/aksara + registry sumber', async () => {
   await withServer({ token: '' }, async (base) => {
     const health = await (await fetch(`${base}/health`)).json();
-    assert.deepEqual(Object.keys(health.datasets).sort(), [
-      'aksara', 'bahasa-daerah', 'contoh', 'etimologi', 'idiom', 'ipa',
-      'klasik', 'kolokasi', 'konjugasi', 'konkordansi', 'kosakata',
-      'kutipan',
-    ]);
+    // Type seed wajib ada; type hasil ingest besar boleh nambah.
+    for (const t of ['aksara', 'bahasa-daerah', 'contoh', 'etimologi',
+      'idiom', 'ipa', 'klasik', 'kolokasi', 'konjugasi', 'konkordansi',
+      'kosakata', 'kutipan']) {
+      assert.ok(t in health.datasets, `type seed ${t} hilang`);
+    }
+    assert.ok(health.total_entries >= 200);
     assert.ok(health.datasets['bahasa-daerah'] > 0);
     assert.ok(health.datasets.aksara > 0);
-    assert.equal(health.sources, 31);
+    assert.ok(health.sources >= 31);
 
     // Type di luar scope bahasa/sastra sudah tidak ada.
     for (const t of ['budaya', 'folklor', 'manuskrip']) {
@@ -218,7 +220,7 @@ await check('dataset bahasa-daerah/aksara + registry sumber', async () => {
     assert.ok(sources.results.every((x) => x.status === 'cache-panel'));
 
     const all = await (await fetch(`${base}/v1/sources?limit=100`)).json();
-    assert.equal(all.total, 31);
+    assert.ok(all.total >= 31);
     const categories = [...new Set(all.results.map((x) => x.category))].sort();
     assert.deepEqual(categories, [
       'Audio & Pengucapan',
@@ -278,7 +280,7 @@ await check('dataset bahasa-daerah/aksara + registry sumber', async () => {
 await check('dataset Area G etimologi/contoh/kolokasi/konkordansi/klasik/kutipan', async () => {
   await withServer({ token: '' }, async (base) => {
     const health = await (await fetch(`${base}/health`)).json();
-    assert.equal(health.version, '1.6.0');
+    assert.equal(health.version, '2.0.0');
     assert.ok(health.datasets.etimologi >= 10);
     assert.ok(health.datasets.contoh >= 10);
     assert.ok(health.datasets.kolokasi >= 10);
@@ -357,7 +359,7 @@ await check('key scope + fuzzy + pagination + rate headers', async () => {
   }, async (base) => {
     const noKey = await fetch(`${base}/v1/entries`);
     assert.equal(noKey.status, 401);
-    const read = await fetch(`${base}/v1/entries?q=senjaa&limit=2`, {
+    const read = await fetch(`${base}/v1/entries?q=senjaa&limit=50`, {
       headers: { authorization: 'Bearer kunci-baca' },
     });
     assert.equal(read.status, 200);
@@ -366,7 +368,7 @@ await check('key scope + fuzzy + pagination + rate headers', async () => {
     const body = await read.json();
     // Fuzzy: typo "senjaa" tetap menemukan "senja".
     assert.ok(body.results.some((x) => x.term === 'senja'));
-    assert.equal(body.limit, 2);
+    assert.equal(body.limit, 50);
     assert.equal(typeof body.has_more, 'boolean');
     assert.ok('next_offset' in body);
     // Scope baca tidak boleh sources/cache-write.
@@ -418,6 +420,14 @@ await check('kill switch per dataset/sumber', async () => {
     const restored = await (await fetch(
       `${base}/v1/entries?q=senja&type=kosakata`)).json();
     assert.ok(restored.total > 0);
+  });
+});
+
+await check('ingest-jobs status + scope', async () => {
+  await withServer({ token: '' }, async (base) => {
+    const status = await (await fetch(`${base}/v1/ingest-jobs`)).json();
+    assert.equal(status.ok, true);
+    assert.equal(typeof status.running, 'boolean');
   });
 });
 

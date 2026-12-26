@@ -608,6 +608,17 @@ const SOURCES = [
     "access": "dataset",
     "status": "siap-ingest",
     "verified_at": "2026-12-27"
+  },
+  {
+    "id": "frequencywords",
+    "name": "FrequencyWords (OpenSubtitles)",
+    "category": "Korpus & Contoh Kalimat",
+    "url": "https://github.com/hermitdave/FrequencyWords",
+    "license": "CC BY-SA 4.0 (isi daftar frekuensi; kode MIT)",
+    "attribution": "Data frekuensi: FrequencyWords (OpenSubtitles), CC BY-SA 4.0.",
+    "access": "dataset",
+    "status": "ter-ingest",
+    "verified_at": "2026-12-27"
   }
 ];
 

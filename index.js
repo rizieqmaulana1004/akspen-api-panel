@@ -63,9 +63,10 @@ try {
 
 const http = require('node:http');
 const crypto = require('node:crypto');
-const { ENTRIES, TYPES, SOURCES } = require('./data');
+const { ENTRIES: SEED_ENTRIES, TYPES: SEED_TYPES, SOURCES } = require('./data');
+const { loadStore } = require('./store');
 
-const VERSION = '1.6.0';
+const VERSION = '2.0.0';
 const startedAt = new Date().toISOString();
 
 function clampInt(raw, fallback, min, max) {
@@ -142,14 +143,28 @@ function normalize(text) {
     .replace(/\s+/g, ' ');
 }
 
-// Indeks pencarian dibuat sekali saat start: dataset kecil,
-// pencarian linear cukup dan tidak butuh dependency.
-const INDEX = ENTRIES.map((entry) => ({
-  entry,
-  term: normalize(entry.term),
-  haystack: normalize(
-    `${entry.term} ${entry.meaning} ${entry.example} ${entry.detail} ${entry.source || ''}`),
-}));
+// Dataset = seed ringkas data.js + hasil ingest besar
+// data-store/*.ndjson (ingest.mjs narik sumber berlisensi).
+// Indeks dibangun ulang tiap reload sesudah ingest selesai;
+// haystack dibatasi supaya ratusan ribu entri tetap ringan.
+let ENTRIES = SEED_ENTRIES;
+let TYPES = SEED_TYPES;
+let INDEX = [];
+let MANIFEST = null;
+
+function rebuildIndex() {
+  const store = loadStore();
+  MANIFEST = store.manifest;
+  ENTRIES = SEED_ENTRIES.concat(store.entries);
+  TYPES = [...new Set(ENTRIES.map((e) => e.type))];
+  INDEX = ENTRIES.map((entry) => ({
+    entry,
+    term: normalize(entry.term),
+    haystack: normalize(
+      `${entry.term} ${String(entry.meaning || '').slice(0, 200)}`),
+  }));
+}
+rebuildIndex();
 
 // Jarak edit terbatas (fuzzy): typo 1-2 huruf tetap ketemu,
 // mis. "senjaa" -> "senja". Hanya untuk kata >= 4 huruf dan
@@ -221,6 +236,40 @@ function tokenMatches(provided, expected) {
   const a = crypto.createHash('sha256').update(provided).digest();
   const b = crypto.createHash('sha256').update(expected).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+// --- Ingest dataset besar (child process ingest.mjs) ---
+let ingestChild = null;
+let lastIngest = null;
+function startIngest() {
+  if (ingestChild) return false;
+  const { spawn } = require('node:child_process');
+  const startedAt = new Date().toISOString();
+  ingestChild = spawn(process.execPath,
+    [require('node:path').join(__dirname, 'ingest.mjs')],
+    { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+  let tail = '';
+  const collect = (chunk) => {
+    tail = (tail + chunk.toString()).slice(-4000);
+  };
+  ingestChild.stdout.on('data', collect);
+  ingestChild.stderr.on('data', collect);
+  ingestChild.on('close', (code) => {
+    lastIngest = {
+      started_at: startedAt, finished_at: new Date().toISOString(),
+      exit_code: code, log_tail: tail,
+    };
+    ingestChild = null;
+    if (code === 0) rebuildIndex();
+  });
+  ingestChild.on('error', (err) => {
+    lastIngest = {
+      started_at: startedAt, finished_at: new Date().toISOString(),
+      exit_code: -1, log_tail: String(err),
+    };
+    ingestChild = null;
+  });
+  return true;
 }
 
 function createServer(options = {}) {
@@ -403,6 +452,13 @@ function createServer(options = {}) {
           auth_required: (cfg.apiKeys || []).length > 0,
           api_version: 'v1',
           datasets: datasetCounts(),
+          total_entries: ENTRIES.length,
+          ingest: MANIFEST ? {
+            finished_at: MANIFEST.finished_at || null,
+            total: MANIFEST.total || 0,
+            per_source: MANIFEST.per_source || {},
+          } : null,
+          ingest_running: Boolean(ingestChild),
           sources: SOURCES.length,
           cache_entries: cache.size,
           killed_sources: [...killedSources],
@@ -422,7 +478,9 @@ function createServer(options = {}) {
       // Scope per resource: kunci baca dataset tidak bisa
       // menulis cache, dst. Tanpa kunci terkonfigurasi panel
       // terbuka seperti sebelumnya (dev/lokal).
-      const needScope = segments[1] === 'killed-sources'
+      const needScope = segments[1] === 'ingest-jobs'
+          ? (req.method === 'GET' ? 'entries:read' : 'cache:write')
+        : segments[1] === 'killed-sources'
           ? (req.method === 'GET' ? 'entries:read' : 'cache:write')
         : segments[1] === 'entries' ? 'entries:read'
         : segments[1] === 'sources' ? 'sources:read'
@@ -579,6 +637,28 @@ function createServer(options = {}) {
           'Method tidak diizinkan untuk route ini.', extra);
       }
 
+      // /v1/ingest-jobs — trigger/status ingest dataset besar.
+      // POST (scope cache:write) jalanin ingest.mjs sebagai child;
+      // selesai -> indeks di-reload tanpa restart panel.
+      if (segments.length === 2 && segments[1] === 'ingest-jobs') {
+        if (req.method === 'GET') {
+          return sendJson(res, 200, {
+            ok: true, running: Boolean(ingestChild),
+            last: lastIngest, manifest: MANIFEST,
+          }, extra);
+        }
+        if (req.method === 'POST') {
+          const started = startIngest();
+          return sendJson(res, started ? 202 : 409, {
+            ok: started, running: true,
+            error: started ? undefined
+              : { code: 'ingest_running', message: 'Ingest sedang jalan.' },
+          }, extra);
+        }
+        return sendError(res, 405, 'method_not_allowed',
+          'Method tidak diizinkan untuk route ini.', extra);
+      }
+
       // /v1/cache-entries/{key} — cache data publik/dataset saja:
       // key wajib namespace dataset; key data member/naskah
       // (member:, user:, naskah:, dll.) ditolak 400.
@@ -679,6 +759,14 @@ if (require.main === module) {
     console.log(
       `AKSPEN API v${VERSION} listening on 0.0.0.0:${cfg.port} ` +
       `(auth ${cfg.token ? 'on' : 'off'}, ${ENTRIES.length} entries)`);
+    // Dataset besar belum ada / basi >30 hari: ingest otomatis
+    // di latar, server tetap melayani seed selama proses jalan.
+    const stale = !MANIFEST || !MANIFEST.finished_at ||
+      Date.now() - Date.parse(MANIFEST.finished_at) > 30 * 86400e3;
+    if (stale && process.env.INGEST_ON_START !== '0') {
+      console.log('Dataset besar belum ada/basi, mulai ingest...');
+      startIngest();
+    }
   });
   for (const signal of ['SIGTERM', 'SIGINT']) {
     process.on(signal, () => server.close(() => process.exit(0)));

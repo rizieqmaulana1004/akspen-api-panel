@@ -182,3 +182,28 @@ Cache hanya untuk data publik/dataset, bukan data member.
 - CORS hanya origin di `CORS_ORIGINS`; tanpa env itu tidak ada CORS.
 - Tidak ada dependency, tidak ada akses file dari request,
   tidak ada endpoint tulis selain cache memori terbatas di atas.
+
+## Ingest dataset besar (v2.0.0)
+
+Panel narik dataset berlisensi sendiri, bukan subset 200 entri:
+Kaikki/Wiktextract Indonesia (kamus-id/IPA/etimologi), Open English
+WordNet (kamus-en), EtymDB (etimologi), Tatoeba (contoh id-en),
+FrequencyWords id/en 50k (frekuensi), CEFR-J + Octanove (cefr),
+UniMorph ind/eng tersaring (konjugasi), Universal Dependencies
+GSD/EWT (tata-bahasa), Wikisumber + Wikikutip penulis domain publik
+wafat <=1955 (klasik/konkordansi/kutipan), Standard Ebooks kurasi
+(klasik). Total teruji lokal ±467 ribu entri.
+
+- Hasil ingest: `data-store/*.ndjson` + `manifest.json`
+  (tidak masuk git, provenance/license per record di tiap baris).
+- Otomatis: restart panel bila dataset belum ada/basi >30 hari
+  (`INGEST_ON_START=0` buat matiin). Server tetap melayani seed
+  selama ingest jalan, indeks di-reload sesudah selesai.
+- Manual: `node ingest.mjs [source_id ...]` atau
+  `POST /v1/ingest-jobs` (scope cache:write),
+  status `GET /v1/ingest-jobs` dan field `ingest` di `/health`.
+- Update dataset tidak perlu upload zip: restart Auto Update /
+  trigger ingest-jobs. Kill switch per sumber tetap berlaku
+  (`KILLED_SOURCES` / `/v1/killed-sources/{id}`).
+- Dependency tunggal `unbzip2-stream` buat dump .bz2 Tatoeba/
+  Wikimedia; startup panel menjalankan `npm install` otomatis.
